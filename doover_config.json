@@ -1,0 +1,304 @@
+{
+    "channel_gate_encoder": {
+        "name": "channel_gate_encoder",
+        "display_name": "Channel Gate Encoder",
+        "type": "DEV",
+        "visibility": "PUB",
+        "allow_many": true,
+        "description": "Quadrature encoder: decodes two proximity sensors into channel gate height, homes against a limit switch, and publishes the height as tags for other apps.",
+        "long_description": "README.md",
+        "depends_on": [],
+        "owner_org_key": "",
+        "image_name": "ghcr.io/getdoover/channel-gate-encoder:main",
+        "build_args": "--platform linux/amd64,linux/arm64",
+        "config_schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": "",
+            "title": "$default",
+            "type": "object",
+            "properties": {
+                "channel_a_pin": {
+                    "title": "Channel A Pin",
+                    "x-name": "channel_a_pin",
+                    "x-hidden": false,
+                    "type": "integer",
+                    "x-required": true,
+                    "description": "Digital input wired to proximity sensor A.",
+                    "x-position": 0,
+                    "minimum": 0
+                },
+                "channel_b_pin": {
+                    "title": "Channel B Pin",
+                    "x-name": "channel_b_pin",
+                    "x-hidden": false,
+                    "type": "integer",
+                    "x-required": true,
+                    "description": "Digital input wired to proximity sensor B (mounted a quarter target-pitch from A so it lags/leads A by ~90 degrees).",
+                    "x-position": 1,
+                    "minimum": 0
+                },
+                "mm_per_count": {
+                    "title": "mm per Count",
+                    "x-name": "mm_per_count",
+                    "x-hidden": false,
+                    "type": [
+                        "number",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "Gate travel per decoded edge. Decoding is 4x (4 counts per full target-tooth cycle), so this is target pitch / 4. e.g. a 20 mm tooth pitch -> 5.0.",
+                    "default": 1.0,
+                    "x-position": 2,
+                    "minimum": 0
+                },
+                "invert_direction": {
+                    "title": "Invert Direction",
+                    "x-name": "invert_direction",
+                    "x-hidden": false,
+                    "type": [
+                        "boolean",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "Flip the counting direction so the gate rising reads as an increasing height. Toggle this instead of swapping the sensors.",
+                    "default": false,
+                    "x-position": 3
+                },
+                "debounce_ms": {
+                    "title": "Debounce (ms)",
+                    "x-name": "debounce_ms",
+                    "x-hidden": false,
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "Hardware debounce pushed to both channel DI pins. Keep small -- too high drops counts when the gate moves quickly.",
+                    "default": 2,
+                    "x-position": 4,
+                    "minimum": 0
+                },
+                "home_switch_pin": {
+                    "title": "Home Switch Pin",
+                    "x-name": "home_switch_pin",
+                    "x-hidden": false,
+                    "type": [
+                        "integer",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "Digital input for the end-of-travel limit switch that establishes the zero. Leave unset to home only via the button.",
+                    "default": null,
+                    "x-position": 5,
+                    "minimum": 0
+                },
+                "home_switch_active_low": {
+                    "title": "Home Switch Active Low",
+                    "x-name": "home_switch_active_low",
+                    "x-hidden": false,
+                    "type": [
+                        "boolean",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "Set if the limit switch reads LOW when the gate is at the home position (falling edge triggers homing).",
+                    "default": false,
+                    "x-position": 6
+                },
+                "home_height_mm": {
+                    "title": "Home Height (mm)",
+                    "x-name": "home_height_mm",
+                    "x-hidden": false,
+                    "type": [
+                        "number",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "The gate height when the home switch is active. Usually 0 for a switch at fully closed, or the full travel for one at fully open.",
+                    "default": 0.0,
+                    "x-position": 7
+                },
+                "gate_travel_mm": {
+                    "title": "Gate Travel (mm)",
+                    "x-name": "gate_travel_mm",
+                    "x-hidden": false,
+                    "type": [
+                        "number",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "Full travel of the gate, used for the percent-open readout and range colouring.",
+                    "default": 1000.0,
+                    "x-position": 8,
+                    "minimum": 0
+                },
+                "display_refresh_period_s": {
+                    "title": "Display Refresh Period (s)",
+                    "x-name": "display_refresh_period_s",
+                    "x-hidden": false,
+                    "type": [
+                        "number",
+                        "null"
+                    ],
+                    "x-required": false,
+                    "description": "How often the height/status readouts refresh. Counting is event-driven and unaffected by this.",
+                    "default": 0.5,
+                    "x-position": 9,
+                    "minimum": 0.1
+                }
+            },
+            "additionalElements": true,
+            "required": [
+                "channel_a_pin",
+                "channel_b_pin"
+            ]
+        },
+        "ui_schema": {
+            "displayString": "$config.app().APP_DISPLAY_NAME",
+            "hidden": "$config.app().hidden:boolean:false:boolean:false",
+            "position": "$config.app().dv_app_position:number:100",
+            "icon": null,
+            "colour": null,
+            "defaultOpen": "$config.app().dv_app_default_open:boolean",
+            "type": "uiApplication",
+            "name": "$config.app().APP_KEY",
+            "children": {
+                "height": {
+                    "name": "height",
+                    "type": "uiVariable",
+                    "displayString": "Gate Height (mm)",
+                    "showActivity": true,
+                    "position": 51,
+                    "hidden": false,
+                    "varType": "float",
+                    "currentValue": "$tag.app().Height:number:0.0",
+                    "decPrecision": 1,
+                    "live": true
+                },
+                "percent_open": {
+                    "name": "percent_open",
+                    "type": "uiVariable",
+                    "displayString": "Percent Open (%)",
+                    "showActivity": true,
+                    "position": 52,
+                    "hidden": false,
+                    "varType": "float",
+                    "currentValue": "$tag.app().PercentOpen:number:0.0",
+                    "decPrecision": 1,
+                    "live": true
+                },
+                "direction": {
+                    "name": "direction",
+                    "type": "uiVariable",
+                    "displayString": "Movement",
+                    "showActivity": true,
+                    "position": 53,
+                    "hidden": false,
+                    "varType": "string",
+                    "currentValue": "$tag.app().Direction:string:\"stopped\"",
+                    "live": true
+                },
+                "speed": {
+                    "name": "speed",
+                    "type": "uiVariable",
+                    "displayString": "Speed (mm/min)",
+                    "showActivity": true,
+                    "position": 54,
+                    "hidden": false,
+                    "varType": "float",
+                    "currentValue": "$tag.app().Speed:number:0.0",
+                    "decPrecision": 0,
+                    "live": true
+                },
+                "homed": {
+                    "name": "homed",
+                    "type": "uiVariable",
+                    "displayString": "Homed",
+                    "showActivity": true,
+                    "position": 55,
+                    "hidden": false,
+                    "varType": "bool",
+                    "currentValue": "$tag.app().Homed:boolean:false",
+                    "live": true
+                },
+                "not_homed": {
+                    "name": "not_homed",
+                    "type": "uiWarningIndicator",
+                    "displayString": "Not homed - height unverified",
+                    "position": 56,
+                    "hidden": true,
+                    "currentValue": "$cmds.app().not_homed",
+                    "can_cancel": false
+                },
+                "home_switch": {
+                    "name": "home_switch",
+                    "type": "uiVariable",
+                    "displayString": "At Home Switch",
+                    "showActivity": true,
+                    "position": 57,
+                    "hidden": false,
+                    "varType": "bool",
+                    "currentValue": "$tag.app().HomeSwitch:boolean:false",
+                    "live": true
+                },
+                "raw_count": {
+                    "name": "raw_count",
+                    "type": "uiVariable",
+                    "displayString": "Raw Count",
+                    "showActivity": true,
+                    "position": 58,
+                    "hidden": false,
+                    "varType": "float",
+                    "currentValue": "$tag.app().RawCount:number:0",
+                    "decPrecision": 0,
+                    "live": true
+                },
+                "missed_edges": {
+                    "name": "missed_edges",
+                    "type": "uiVariable",
+                    "displayString": "Missed Edges",
+                    "showActivity": true,
+                    "position": 59,
+                    "hidden": false,
+                    "varType": "float",
+                    "currentValue": "$tag.app().MissedEdges:number:0",
+                    "decPrecision": 0,
+                    "live": true
+                },
+                "set_home": {
+                    "name": "set_home",
+                    "type": "uiButton",
+                    "displayString": "Set Home Here",
+                    "position": 60,
+                    "hidden": false,
+                    "colour": "blue",
+                    "currentValue": "$cmds.app().set_home"
+                },
+                "reset_missed": {
+                    "name": "reset_missed",
+                    "type": "uiButton",
+                    "displayString": "Clear Missed Count",
+                    "position": 61,
+                    "hidden": false,
+                    "currentValue": "$cmds.app().reset_missed"
+                }
+            }
+        },
+        "container_registry_profile_id": 93955828574386692,
+        "organisation_id": null,
+        "id": 205837122022733829,
+        "key": null,
+        "owner_org_id": null,
+        "code_repo_id": null,
+        "repo_branch": "main",
+        "lambda_config": null,
+        "icon_url": null,
+        "banner_url": null,
+        "staging_config": {},
+        "build_widget_command": null,
+        "export_config_command": null,
+        "export_ui_command": null,
+        "run_command": null,
+        "lambda_arn": null
+    }
+}

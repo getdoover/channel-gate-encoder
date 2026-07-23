@@ -1,0 +1,12 @@
+{
+    "channel_a_pin": 0,
+    "channel_b_pin": 1,
+    "mm_per_count": 5.0,
+    "invert_direction": false,
+    "debounce_ms": 2,
+    "home_switch_pin": 2,
+    "home_switch_active_low": false,
+    "home_height_mm": 0.0,
+    "gate_travel_mm": 1000.0,
+    "display_refresh_period": 0.5
+}
